@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <h1 class="typewriter-clean">Academic Progress</h1>
+    <p class="typewriter-clean text-muted">Track your performance across all subjects.</p>
+</div>
+
+<!-- Overall stats row -->
+<div class="dashboard-grid" style="margin-bottom: 24px;">
+    <div class="card stat-card">
+        <h3 class="typewriter-clean">Tests Taken</h3>
+        <div class="stat-value">{{ tests_taken }}</div>
+        <p class="typewriter-clean text-muted">Total sessions</p>
+    </div>
+    <div class="card stat-card">
+        <h3 class="typewriter-clean">Overall Average</h3>
+        <div class="stat-value">{{ overall_avg }}%</div>
+        <p class="typewriter-clean text-muted">Across all subjects</p>
+    </div>
+    <div class="card stat-card">
+        <h3 class="typewriter-clean">Strongest Subject</h3>
+        <div class="stat-value" style="font-size: 1.2rem;">
+            {% if strongest %}{{ strongest.name }}{% else %}---{% endif %}
+        </div>
+        <p class="typewriter-clean text-muted">
+            {% if strongest %}{{ strongest.avg_score }}% avg{% endif %}
+        </p>
+    </div>
+    <div class="card stat-card">
+        <h3 class="typewriter-clean">Needs Work</h3>
+        <div class="stat-value" style="font-size: 1.2rem; color: var(--danger-color, #e74c3c);">
+            {% if weakest and weakest != strongest %}{{ weakest.name }}{% else %}---{% endif %}
+        </div>
+        <p class="typewriter-clean text-muted">
+            {% if weakest and weakest != strongest %}{{ weakest.avg_score }}% avg{% endif %}
+        </p>
+    </div>
+</div>
+
+<!-- Overall progress bar -->
+<div class="card full-width" style="margin-bottom: 24px;">
+    <h3 class="typewriter-clean" style="margin-bottom: 16px;">Overall Mastery</h3>
+    <div class="progress-container">
+        <div class="progress-bar-wrapper">
+            <div class="progress-bar-fill" style="width: {{ overall_avg }}%;"></div>
+        </div>
+        <span class="progress-percentage stat-value">{{ overall_avg }}%</span>
+    </div>
+</div>
+
+<!-- Per-subject breakdown -->
+<div class="card full-width" style="margin-bottom: 24px;">
+    <h3 class="typewriter-clean" style="margin-bottom: 20px;">Subject Breakdown</h3>
+
+    {% if subject_data %}
+        {% for s in subject_data %}
+        <div style="margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span class="typewriter-clean" style="font-weight: 600;">{{ s.name }}</span>
+                <span class="typewriter-clean text-muted" style="font-size: 0.85rem;">
+                    {{ s.tests_count }} test{{ 's' if s.tests_count != 1 else '' }} · {{ s.notes_count }} note{{ 's' if s.notes_count != 1 else '' }}
+                </span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <div class="progress-bar-wrapper" style="flex: 1;">
+                    <div class="progress-bar-fill" style="width: {{ s.avg_score }}%; background: {% if s.avg_score >= 75 %}#2ecc71{% elif s.avg_score >= 50 %}#f39c12{% else %}#e74c3c{% endif %};"></div>
+                </div>
+                <span class="typewriter-clean" style="min-width: 48px; text-align: right; font-weight: 700;">{{ s.avg_score }}%</span>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="typewriter-clean text-muted" style="text-align: center; padding: 40px 0;">
+            No test data yet. <a href="{{ url_for('subjects') }}">Go to a subject</a> and take a test to start tracking progress.
+        </p>
+    {% endif %}
+</div>
+
+<!-- Chart — only renders if there is data -->
+{% if subject_data and tests_taken > 0 %}
+<div class="card full-width">
+    <h3 class="typewriter-clean" style="margin-bottom: 16px;">Performance Chart</h3>
+    <canvas id="progressChart" height="100"></canvas>
+</div>
+
+<script>
+const ctx = document.getElementById('progressChart').getContext('2d');
+new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: [{% for s in subject_data %}"{{ s.name }}"{% if not loop.last %},{% endif %}{% endfor %}],
+        datasets: [{
+            label: 'Average Score (%)',
+            data: [{% for s in subject_data %}{{ s.avg_score }}{% if not loop.last %},{% endif %}{% endfor %}],
+            backgroundColor: [{% for s in subject_data %}'{% if s.avg_score >= 75 %}rgba(46,204,113,0.7){% elif s.avg_score >= 50 %}rgba(243,156,18,0.7){% else %}rgba(231,76,60,0.7){% endif %}'{% if not loop.last %},{% endif %}{% endfor %}],
+            borderRadius: 6,
+            borderSkipped: false,
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } }
+        }
+    }
+});
+</script>
+{% endif %}
+
+{% endblock %}

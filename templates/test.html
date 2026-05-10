@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="test-container">
+    <div class="top-header" style="margin-bottom: 24px;">
+        <div>
+            <h1 class="typewriter-clean">{{ subject.name }} — Practice Test</h1>
+            <p class="typewriter-clean text-muted">Active Recall Mode. Answer honestly, then reveal the AI answer.</p>
+        </div>
+        <a href="{{ url_for('subject_detail', subject_id=subject.id) }}" class="btn-theme-toggle typewriter-clean">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+    </div>
+
+    <form action="{{ url_for('submit_test', subject_id=subject.id) }}" method="POST" id="test-form">
+        <input type="hidden" name="total" value="{{ questions|length }}">
+        <input type="hidden" name="score" id="score-input" value="0">
+
+        <div class="test-flow">
+            {% for q in questions %}
+            <div class="card test-card fade-in" id="q-block-{{ loop.index }}">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
+                    <div style="flex: 1;">
+                        <p class="typewriter-clean text-muted" style="font-size: 0.8rem; margin-bottom: 8px;">
+                            Question {{ loop.index }} of {{ questions|length }}
+                        </p>
+                        <p class="question-text typewriter-vintage" style="font-size: 1.1rem; line-height: 1.6; margin-bottom: 16px;">
+                            {{ q.question }}
+                        </p>
+                    </div>
+                </div>
+
+                <button type="button" class="btn-theme-toggle typewriter-clean" onclick="toggleAns('{{ loop.index }}', this)">
+                    <i class="fas fa-eye"></i> Reveal Answer
+                </button>
+
+                <div id="ans-{{ loop.index }}" class="ai-answer-box typewriter-clean" style="display:none; margin-top: 16px; padding: 16px; border-radius: 8px; background: var(--hover-bg); line-height: 1.7;">
+                    <p>{{ q.answer }}</p>
+                    <!-- Self-grade buttons -->
+                    <div style="margin-top: 16px; display: flex; gap: 10px;">
+                        <button type="button"
+                                class="btn-grade" data-q="{{ loop.index }}" data-val="1"
+                                onclick="grade({{ loop.index }}, 1, this)"
+                                style="padding: 6px 16px; border-radius: 6px; border: 1px solid #2ecc71; color: #2ecc71; background: transparent; cursor: pointer; font-family: inherit;">
+                            <i class="fas fa-check"></i> Got it
+                        </button>
+                        <button type="button"
+                                class="btn-grade" data-q="{{ loop.index }}" data-val="0"
+                                onclick="grade({{ loop.index }}, 0, this)"
+                                style="padding: 6px 16px; border-radius: 6px; border: 1px solid #e74c3c; color: #e74c3c; background: transparent; cursor: pointer; font-family: inherit;">
+                            <i class="fas fa-times"></i> Missed it
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="test-footer" style="margin-top: 24px; display: flex; gap: 12px; justify-content: flex-end;">
+            <div id="score-display" class="typewriter-clean" style="padding: 10px 20px; border-radius: 8px; background: var(--card-bg); border: 1px solid var(--border-color); display: flex; align-items: center; gap: 8px;">
+                Score: <strong id="live-score">0</strong> / {{ questions|length }}
+            </div>
+            <button type="submit" class="btn-primary typewriter-clean" id="finish-btn">
+                <i class="fas fa-flag-checkered"></i> Finish &amp; Save Score
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+const scores = {};
+const total  = {{ questions|length }};
+
+function toggleAns(id, btn) {
+    const box = document.getElementById('ans-' + id);
+    const showing = box.style.display !== 'none';
+    box.style.display = showing ? 'none' : 'block';
+    btn.innerHTML = showing ? '<i class="fas fa-eye"></i> Reveal Answer' : '<i class="fas fa-eye-slash"></i> Hide Answer';
+}
+
+function grade(qIndex, val, btn) {
+    scores[qIndex] = val;
+    // Update visual state of grade buttons
+    const siblings = document.querySelectorAll(`[data-q="${qIndex}"]`);
+    siblings.forEach(b => {
+        b.style.fontWeight = 'normal';
+        b.style.opacity = '0.5';
+    });
+    btn.style.fontWeight = '700';
+    btn.style.opacity    = '1';
+
+    // Recalculate total score
+    const total_score = Object.values(scores).reduce((a, b) => a + b, 0);
+    document.getElementById('live-score').textContent   = total_score;
+    document.getElementById('score-input').value        = total_score;
+}
+</script>
+{% endblock %}

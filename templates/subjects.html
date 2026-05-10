@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="subjects-container">
+    <div class="top-header">
+        <div class="content-header">
+            <h1 class="typewriter-clean">Subjects</h1>
+            <p class="typewriter-clean text-muted">Organize your academic content</p>
+        </div>
+        <button class="btn-primary" onclick="document.getElementById('addSubjectModal').style.display='flex'">
+            <i class="fas fa-plus"></i> Add Subject
+        </button>
+    </div>
+
+    <div class="subjects-grid">
+        {% for subject in subjects %}
+        <div class="card subject-card">
+            <div class="subject-card-top">
+                <h3 class="typewriter-clean">{{ subject.name }}</h3>
+                <form action="{{ url_for('delete_subject', subject_id=subject.id) }}" method="POST" onsubmit="return confirm('Delete this subject and all its AI data?')">
+                    <button type="submit" class="btn-icon-only text-danger"><i class="fas fa-trash"></i></button>
+                </form>
+            </div>
+            
+            <div class="subject-stats-row typewriter-clean">
+                <div class="sub-stat">
+                    <span class="label">Notes</span>
+                    <span class="value">{{ subject.notes_count }}</span>
+                </div>
+                <div class="sub-stat">
+                    <span class="label">Tests</span>
+                    <span class="value">{{ subject.tests_count }}</span>
+                </div>
+                <div class="sub-stat">
+                    <span class="label">Avg</span>
+                    <span class="value">{{ subject.avg_score }}%</span>
+                </div>
+            </div>
+
+            <a href="{{ url_for('subject_detail', subject_id=subject.id) }}" class="btn-primary full-width typewriter-clean" style="text-align: center; text-decoration: none; display: block;">
+                Open Subject
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div id="addSubjectModal" class="modal-overlay">
+    <div class="modal-content card">
+        <h3 class="typewriter-vintage">Create New Subject</h3>
+        <form action="{{ url_for('create_subject') }}" method="POST">
+            <input type="text" name="subj_name" placeholder="e.g., Quantum Mechanics" required class="typewriter-clean" style="margin-bottom: 20px;">
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn-theme-toggle" onclick="document.getElementById('addSubjectModal').style.display='none'">Cancel</button>
+                <button type="submit" class="btn-primary">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

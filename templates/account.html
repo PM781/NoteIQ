@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header" style="margin-bottom: 30px;">
+    <h1 class="typewriter-clean">Account Settings</h1>
+    <p class="typewriter-clean text-muted">Manage your NoteIQ profile and security.</p>
+</div>
+
+<div class="account-page-grid">
+
+    <!-- ── Current Info Card ───────────────────────────────────────────── -->
+    <div class="card account-info-card">
+        <h3 class="typewriter-clean"><i class="fas fa-user-circle"></i> Current Details</h3>
+        <div class="account-info-row">
+            <span class="account-info-label typewriter-clean">Username</span>
+            <span class="account-info-value typewriter-clean">{{ current_user.username }}</span>
+        </div>
+        <div class="account-info-row">
+            <span class="account-info-label typewriter-clean">Email</span>
+            <span class="account-info-value typewriter-clean">{{ current_user.email }}</span>
+        </div>
+        <div class="account-info-row">
+            <span class="account-info-label typewriter-clean">Password</span>
+            <span class="account-info-value typewriter-clean" style="letter-spacing: 0.2em;">••••••••</span>
+        </div>
+    </div>
+
+    <!-- ── Change Username ─────────────────────────────────────────────── -->
+    <div class="card account-form-card">
+        <h3 class="typewriter-clean"><i class="fas fa-user-pen"></i> Change Username</h3>
+        <form action="{{ url_for('update_account') }}" method="POST">
+            <input type="hidden" name="action" value="username">
+            <div class="form-group">
+                <label class="typewriter-clean">New Username</label>
+                <input type="text" name="new_username"
+                       placeholder="Enter new username"
+                       value="{{ current_user.username }}"
+                       class="typewriter-clean" required>
+            </div>
+            <button type="submit" class="btn-primary typewriter-clean" style="width:100%; margin-top: 8px;">
+                <i class="fas fa-check"></i> Update Username
+            </button>
+        </form>
+    </div>
+
+    <!-- ── Change Email ────────────────────────────────────────────────── -->
+    <div class="card account-form-card">
+        <h3 class="typewriter-clean"><i class="fas fa-envelope"></i> Change Email</h3>
+        <form action="{{ url_for('update_account') }}" method="POST">
+            <input type="hidden" name="action" value="email">
+            <div class="form-group">
+                <label class="typewriter-clean">New Email Address</label>
+                <input type="email" name="new_email"
+                       placeholder="Enter new email"
+                       value="{{ current_user.email }}"
+                       class="typewriter-clean" required>
+            </div>
+            <div class="form-group">
+                <label class="typewriter-clean">Confirm with Password</label>
+                <input type="password" name="confirm_password"
+                       placeholder="Current password"
+                       class="typewriter-clean" required>
+            </div>
+            <button type="submit" class="btn-primary typewriter-clean" style="width:100%; margin-top: 8px;">
+                <i class="fas fa-check"></i> Update Email
+            </button>
+        </form>
+    </div>
+
+    <!-- ── Change Password ─────────────────────────────────────────────── -->
+    <div class="card account-form-card">
+        <h3 class="typewriter-clean"><i class="fas fa-lock"></i> Change Password</h3>
+        <form action="{{ url_for('update_account') }}" method="POST">
+            <input type="hidden" name="action" value="password">
+            <div class="form-group">
+                <label class="typewriter-clean">Current Password</label>
+                <input type="password" name="current_password"
+                       placeholder="Enter current password"
+                       class="typewriter-clean" required>
+            </div>
+            <div class="form-group">
+                <label class="typewriter-clean">New Password</label>
+                <input type="password" name="new_password"
+                       placeholder="Min. 6 characters"
+                       class="typewriter-clean" required>
+            </div>
+            <div class="form-group">
+                <label class="typewriter-clean">Confirm New Password</label>
+                <input type="password" name="confirm_new_password"
+                       placeholder="Repeat new password"
+                       class="typewriter-clean" required>
+            </div>
+            <button type="submit" class="btn-primary typewriter-clean" style="width:100%; margin-top: 8px;">
+                <i class="fas fa-lock"></i> Update Password
+            </button>
+        </form>
+    </div>
+
+</div>
+{% endblock %}

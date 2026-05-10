@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="card auth-card">
+        <div class="auth-logo-section">
+            <img src="{{ url_for('static', filename='img/logo1.png') }}" alt="NoteIQ Brand Logo" class="login-brand-logo">
+        </div>
+
+        <h2 class="typewriter-clean">Create Account</h2>
+        <p class="typewriter-clean" style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 25px;">
+            Join NoteIQ to start archiving your academic insights.
+        </p>
+
+        <form method="POST" action="{{ url_for('auth.register') }}">
+            <div class="form-group">
+                <label class="typewriter-clean">Full Name</label>
+                <input type="text" name="username" required placeholder="Your Name" class="typewriter-clean">
+            </div>
+            <div class="form-group">
+                <label class="typewriter-clean">Email Address</label>
+                <input type="email" name="email" required placeholder="name@email.com" class="typewriter-clean">
+            </div>
+            <div class="form-group">
+                <label class="typewriter-clean">Password</label>
+                <input type="password" name="password" required placeholder="•••••">
+            </div>
+            <button type="submit" class="btn-primary typewriter-clean">
+                <i class="fas fa-user-plus"></i> Register
+            </button>
+        </form>
+
+        <div class="auth-footer typewriter-clean">
+            <p>Already have an account? <a href="{{ url_for('auth.login') }}">Log in here</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

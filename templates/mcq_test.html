@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="test-container">
+    <div class="top-header" style="margin-bottom: 24px;">
+        <div>
+            <h1 class="typewriter-clean">{{ subject.name }} — MCQ Practice</h1>
+            <p class="typewriter-clean text-muted">Select the best answer. Results save to your progress automatically.</p>
+        </div>
+        <a href="{{ url_for('subject_detail', subject_id=subject.id) }}" class="btn-theme-toggle typewriter-clean">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+    </div>
+
+    <form action="{{ url_for('submit_test', subject_id=subject.id) }}" method="POST" id="test-form">
+        <input type="hidden" name="total" value="{{ questions|length }}">
+        <input type="hidden" name="score" id="score-input" value="0">
+
+        <div class="test-flow">
+            {% for q in questions %}
+            <div class="card test-card fade-in" id="q-block-{{ q.id }}">
+                <p class="typewriter-clean text-muted" style="font-size: 0.8rem; margin-bottom: 8px;">
+                    Question {{ loop.index }} of {{ questions|length }}
+                </p>
+                <p class="question-text typewriter-vintage">
+                    {{ q.question }}
+                </p>
+
+                <div class="mcq-options-container">
+                    {% for opt in q.options %}
+                    <label class="mcq-option" id="label-{{ q.id }}-{{ loop.index }}">
+                        <input type="radio" name="q_{{ q.id }}" value="{{ opt }}" data-correct="{{ q.correct_answer }}" onclick="gradeAnswer('{{ q.id }}', this, 'label-{{ q.id }}-{{ loop.index }}')" required>
+                        <span>{{ opt }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+
+                <div id="feedback-{{ q.id }}" class="mcq-feedback"></div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="test-footer">
+            <div id="score-display" class="typewriter-clean">
+                Score: <strong id="live-score">0</strong> / {{ questions|length }}
+            </div>
+            <button type="submit" class="btn-primary typewriter-clean" id="finish-btn">
+                <i class="fas fa-flag-checkered"></i> Finish &amp; Save Progress
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+const scores = {};
+
+function gradeAnswer(qId, radioBtn, labelId) {
+    const block = document.getElementById('q-block-' + qId);
+    const options = block.querySelectorAll('input[type="radio"]');
+    const allLabels = block.querySelectorAll('.mcq-option');
+    const feedback = document.getElementById('feedback-' + qId);
+    const selectedLabel = document.getElementById(labelId);
+    
+    // Lock in the answer
+    options.forEach(opt => {
+        opt.disabled = true;
+        opt.parentElement.classList.add('disabled');
+    });
+
+    const isCorrect = radioBtn.value === radioBtn.getAttribute('data-correct');
+    scores[qId] = isCorrect ? 1 : 0;
+
+    // Apply CSS classes based on result
+    if (isCorrect) {
+        selectedLabel.classList.add('is-correct');
+        feedback.classList.add('show-correct');
+        feedback.innerHTML = '<i class="fas fa-check-circle"></i> Correct!';
+    } else {
+        selectedLabel.classList.add('is-incorrect');
+        feedback.classList.add('show-incorrect');
+        feedback.innerHTML = '<i class="fas fa-times-circle"></i> Incorrect. The correct answer is:<br><br><strong>' + radioBtn.getAttribute('data-correct') + '</strong>';
+    }
+
+    // Tally score
+    const total_score = Object.values(scores).reduce((a, b) => a + b, 0);
+    document.getElementById('live-score').textContent = total_score;
+    document.getElementById('score-input').value = total_score; 
+}
+</script>
+{% endblock %}

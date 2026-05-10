@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteIQ | AI Study Partner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<!-- ── LOADING SCREEN ─────────────────────────────────────────────────────── -->
+<div id="loading-screen">
+    <div class="planet-scene">
+        <div class="body saturn">
+            <img src="{{ url_for('static', filename='img/3.png') }}" alt="planet">
+        </div>
+        <div class="body moon">
+            <img src="{{ url_for('static', filename='img/4.png') }}" alt="moon">
+        </div>
+        <div class="body star star-1"><img src="{{ url_for('static', filename='img/7.png') }}" alt="star"></div>
+        <div class="body star star-2"><img src="{{ url_for('static', filename='img/6.png') }}" alt="star"></div>
+        <div class="body star star-3"><img src="{{ url_for('static', filename='img/6.png') }}" alt="star"></div>
+        <div class="body star star-4"><img src="{{ url_for('static', filename='img/5.png') }}" alt="star"></div>
+        <div class="body star star-5"><img src="{{ url_for('static', filename='img/7.png') }}" alt="star"></div>
+    </div>
+    <span class="loading-label">processing . . .</span>
+</div>
+
+<!-- ── ACCOUNT MANAGEMENT MODAL (JS-toggled) ─────────────────────────────── -->
+<div class="account-modal-overlay" id="accountModalOverlay" style="display:none;">
+    <div class="modal-backdrop-click" onclick="closeAccountModal()"></div>
+    <div class="account-modal">
+        <button class="btn-close-modal" onclick="closeAccountModal()">
+            <i class="fas fa-times"></i>
+        </button>
+        <h3 class="typewriter-vintage">Account Settings</h3>
+
+        <div class="account-section">
+            <label class="typewriter-clean">Change Display Name</label>
+            <form action="{{ url_for('update_account') }}" method="POST">
+                <input type="hidden" name="action" value="username">
+                <input type="text" name="new_username" placeholder="New username" class="typewriter-clean"
+                       value="{{ current_user.username if current_user.is_authenticated else '' }}" required>
+                <button type="submit" class="btn-primary typewriter-clean" style="width:100%; margin-top:8px;">
+                    <i class="fas fa-user-pen"></i> Update Name
+                </button>
+            </form>
+        </div>
+
+        <div class="account-divider"></div>
+
+        <div class="account-section">
+            <label class="typewriter-clean">Change Password</label>
+            <form action="{{ url_for('update_account') }}" method="POST">
+                <input type="hidden" name="action" value="password">
+                <input type="password" name="current_password" placeholder="Current password" class="typewriter-clean" style="margin-bottom:8px;" required>
+                <input type="password" name="new_password" placeholder="New password (min. 6 chars)" class="typewriter-clean" style="margin-bottom:8px;" required>
+                <input type="password" name="confirm_new_password" placeholder="Confirm new password" class="typewriter-clean" style="margin-bottom:8px;" required>
+                <button type="submit" class="btn-primary typewriter-clean" style="width:100%; margin-top:4px;">
+                    <i class="fas fa-lock"></i> Update Password
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ── SIDEBAR ────────────────────────────────────────────────────────────── -->
+<div class="sidebar">
+    <div class="logo-section">
+        <div class="logo-wrapper">
+            <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo" class="app-logo">
+            <h2 class="logo typewriter-clean">NoteIQ</h2>
+        </div>
+        <p class="tagline typewriter-clean">Academic Functions</p>
+    </div>
+
+    <nav class="nav-menu">
+        {% if current_user.is_authenticated %}
+        <a href="{{ url_for('home') }}" class="nav-item typewriter-clean {% if request.endpoint == 'home' %}active{% endif %}">
+            <i class="fas fa-house nav-icon"></i> Home
+        </a>
+        <a href="{{ url_for('subjects') }}" class="nav-item typewriter-clean {% if 'subject' in (request.endpoint or '') %}active{% endif %}">
+            <i class="fas fa-book nav-icon"></i> Subjects
+        </a>
+        <a href="{{ url_for('upload') }}" class="nav-item typewriter-clean {% if request.endpoint == 'upload' %}active{% endif %}">
+            <i class="fas fa-file-upload nav-icon"></i> Upload Notes
+        </a>
+        <a href="{{ url_for('history') }}" class="nav-item typewriter-clean {% if request.endpoint == 'history' %}active{% endif %}">
+            <i class="fas fa-history nav-icon"></i> History
+        </a>
+        <a href="{{ url_for('tests') }}" class="nav-item typewriter-clean {% if request.endpoint == 'tests' %}active{% endif %}">
+            <i class="fas fa-clipboard nav-icon"></i> Test
+        </a>
+        <a href="{{ url_for('progress') }}" class="nav-item typewriter-clean {% if request.endpoint == 'progress' %}active{% endif %}">
+            <i class="fas fa-chart-line nav-icon"></i> Progress
+        </a>
+        <div class="nav-divider"></div>
+        <a href="{{ url_for('auth.logout') }}" class="nav-item logout typewriter-clean">
+            <i class="fas fa-sign-out-alt nav-icon"></i> Logout
+        </a>
+        {% endif %}
+    </nav>
+
+    <div class="sidebar-footer">
+        {% if current_user.is_authenticated %}
+        <div class="user-profile-container">
+            <div class="user-dropdown-menu typewriter-clean" id="userDropdown">
+                <button onclick="openAccountModal()" class="dropdown-label-link typewriter-clean" style="background:none;border:none;width:100%;text-align:left;cursor:pointer;">
+                    <i class="fas fa-user-gear"></i> Account Management
+                </button>
+                <div class="dropdown-divider"></div>
+                <a href="{{ url_for('auth.logout') }}" class="logout-link">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+            <div class="user-profile-trigger typewriter-clean" id="profileTrigger" tabindex="0">
+                <div class="user-avatar">
+                    <i class="fas fa-user-circle"></i>
+                </div>
+                <span class="username-text">{{ current_user.username }}</span>
+                <i class="fas fa-chevron-up menu-arrow" id="menuArrow"></i>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ── MAIN CONTENT ───────────────────────────────────────────────────────── -->
+<main class="main-content">
+    <header class="top-header">
+        <div class="header-breadcrumb typewriter-clean">NoteIQ / Your AI Study Partner</div>
+        <div class="header-actions">
+            <button id="theme-toggle" class="btn-theme-toggle typewriter-clean">
+                <i class="fas fa-moon"></i> Dark Mode
+            </button>
+        </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} fade-in typewriter-clean">
+                    <i class="fas fa-circle-info"></i> {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<script>
+// ── Theme ──────────────────────────────────────────────────────────────────
+const themeBtn = document.getElementById('theme-toggle');
+const body     = document.body;
+if (localStorage.getItem('theme') === 'dark') {
+    body.classList.add('dark-theme');
+    themeBtn.innerHTML = '<i class="fas fa-sun"></i> Light Mode';
+}
+themeBtn.onclick = function() {
+    body.classList.toggle('dark-theme');
+    const isDark = body.classList.contains('dark-theme');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    themeBtn.innerHTML = isDark ? '<i class="fas fa-sun"></i> Light Mode' : '<i class="fas fa-moon"></i> Dark Mode';
+};
+
+// ── Profile dropdown toggle ────────────────────────────────────────────────
+const profileTrigger = document.getElementById('profileTrigger');
+const userDropdown   = document.getElementById('userDropdown');
+const menuArrow      = document.getElementById('menuArrow');
+
+if (profileTrigger) {
+    profileTrigger.addEventListener('click', function(e) {
+        e.stopPropagation();
+        const isOpen = userDropdown.style.display === 'flex';
+        userDropdown.style.display = isOpen ? 'none' : 'flex';
+        menuArrow.style.transform  = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+    });
+    document.addEventListener('click', function() {
+        userDropdown.style.display = 'none';
+        menuArrow.style.transform  = 'rotate(0deg)';
+    });
+}
+
+// ── Account modal ──────────────────────────────────────────────────────────
+function openAccountModal() {
+    document.getElementById('accountModalOverlay').style.display = 'flex';
+    userDropdown.style.display = 'none';
+}
+function closeAccountModal() {
+    document.getElementById('accountModalOverlay').style.display = 'none';
+}
+// Close on Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeAccountModal();
+});
+
+// ── Loading screen ─────────────────────────────────────────────────────────
+function showLoader() {
+    document.getElementById('loading-screen').classList.add('active');
+}
+document.querySelectorAll('form').forEach(function(form) {
+    if (form.getAttribute('onsubmit') && form.getAttribute('onsubmit').includes('confirm')) return;
+    form.addEventListener('submit', function() { showLoader(); });
+});
+</script>
+</body>
+</html>

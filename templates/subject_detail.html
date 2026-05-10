@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="main-content-inner">
+
+    <div class="top-header">
+        <div class="content-header">
+            <nav class="typewriter-clean text-muted" style="margin-bottom: 10px; font-size: 0.85rem;">
+                <a href="{{ url_for('subjects') }}" style="color: inherit; text-decoration: none;">Subjects</a>
+                &nbsp;/&nbsp; {{ subject.name }}
+            </nav>
+            <h1 class="typewriter-clean">{{ subject.name }}</h1>
+        </div>
+        <div class="header-actions" style="display: flex; gap: 10px;">
+            <a href="{{ url_for('generate_test', subject_id=subject.id) }}" class="btn-theme-toggle typewriter-clean">
+                <i class="fas fa-clipboard-question"></i> Take Test
+            </a>
+            <button class="btn-primary typewriter-clean"
+                    onclick="document.getElementById('uploadModal').style.display='flex'">
+                <i class="fas fa-file-upload"></i> Upload Notes
+            </button>
+            <button class="btn-theme-toggle typewriter-clean"
+                    onclick="document.getElementById('qpModal').style.display='flex'">
+                <i class="fas fa-file-lines"></i> Upload QP
+            </button>
+        </div>
+    </div>
+
+    <!-- ── Tabs ─────────────────────────────────────────────────────────── -->
+    <div class="tabs-container typewriter-clean">
+        <button class="tab-btn active" onclick="switchTab(event, 'study-hub')">Study Hub</button>
+        <button class="tab-btn" onclick="switchTab(event, 'source-notes')">Source Notes</button>
+        <button class="tab-btn" onclick="switchTab(event, 'exam-prep')">Exam Prep</button>
+    </div>
+
+    <!-- ── Study Hub tab ─────────────────────────────────────────────────── -->
+    <div id="study-hub" class="tab-pane active">
+        <div class="qa-layout">
+            <div class="qa-sidebar card">
+                <h3 class="typewriter-clean" style="font-size: 1rem; margin-bottom: 15px;">
+                    <i class="fas fa-list-ul"></i> Mined Questions
+                    <span class="badge" style="margin-left: 8px;">{{ knowledge|length }}</span>
+                </h3>
+                <div class="qa-list">
+                    {% for item in knowledge %}
+                    <button class="qa-item typewriter-clean" onclick="displayAns('{{ item.id }}', this)">
+                        {{ item.question }}
+                    </button>
+                    {% else %}
+                    <p class="text-muted typewriter-clean" style="font-size: 0.85rem; line-height: 1.6;">
+                        No questions mined yet.<br>Upload a note to begin.
+                    </p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="qa-viewer card">
+                <h3 class="typewriter-clean" style="font-size: 1rem; margin-bottom: 15px;">
+                    <i class="fas fa-brain"></i> AI Structured Answer
+                </h3>
+                <div id="active-answer" class="typewriter-clean" style="line-height: 1.7; color: var(--text-muted);">
+                    <p><i class="fas fa-arrow-left"></i>&nbsp; Select a question to reveal the AI-extracted answer.</p>
+                </div>
+                {% for item in knowledge %}
+                <div id="raw-ans-{{ item.id }}" style="display:none;">
+                    <div class="answer-content" style="line-height: 1.7;">{{ item.answer }}</div>
+                    <div style="margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+                        <small class="text-muted typewriter-clean">
+                            <i class="fas fa-file-pdf"></i> Source: {{ item.source_note.filename }}
+                        </small>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Source Notes tab ──────────────────────────────────────────────── -->
+    <div id="source-notes" class="tab-pane" style="display:none;">
+        <div class="card">
+            <table class="history-table full-width typewriter-clean">
+                <thead>
+                    <tr>
+                        <th><i class="fas fa-file-pdf"></i> File Name</th>
+                        <th><i class="fas fa-calendar"></i> Date Uploaded</th>
+                        <th><i class="fas fa-database"></i> Q&amp;A Pairs</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for note in notes %}
+                    <tr>
+                        <td><strong>{{ note.filename }}</strong></td>
+                        <td>{{ note.date_uploaded.strftime('%d %b %Y') }}</td>
+                        <td>{{ note.extracted_knowledge | length }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="3" class="text-muted typewriter-clean" style="text-align:center; padding: 40px;">
+                            No notes uploaded yet for this subject.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── Exam Prep tab ─────────────────────────────────────────────────── -->
+    <div id="exam-prep" class="tab-pane" style="display:none;">
+        <div class="card">
+            <table class="history-table full-width typewriter-clean">
+                <thead>
+                    <tr>
+                        <th>VTU Question</th>
+                        <th>Marks</th>
+                        <th>Module</th>
+                        <th>Matched Answer from Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for qp in qp_questions %}
+                    <tr>
+                        <td><strong>{{ qp.question }}</strong></td>
+                        <td>{{ qp.marks }}</td>
+                        <td>{{ qp.module if qp.module else '—' }}</td>
+                        <td>
+                            {% if qp.matched_knowledge %}
+                                <details>
+                                    <summary class="typewriter-clean"
+                                             style="cursor:pointer; color: var(--accent);">
+                                        View Answer
+                                    </summary>
+                                    <p style="margin-top: 10px; line-height: 1.7;">
+                                        {{ qp.matched_knowledge.answer }}
+                                    </p>
+                                </details>
+                            {% else %}
+                                <span class="text-muted">No match — upload more notes</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-muted typewriter-clean"
+                            style="text-align:center; padding:40px;">
+                            No question paper uploaded yet.<br>
+                            Click <strong>Upload QP</strong> above to get started.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- ── Upload Notes Modal ─────────────────────────────────────────────────── -->
+<div id="uploadModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content card">
+        <h3 class="typewriter-clean">Upload Notes to "{{ subject.name }}"</h3>
+        <p class="typewriter-clean text-muted" style="font-size: 0.85rem; margin-bottom: 20px;">
+            Supported: PDF. AI will extract Q&amp;A pairs automatically.
+        </p>
+        <form action="{{ url_for('upload_note', subject_id=subject.id) }}" method="POST"
+              enctype="multipart/form-data" id="modal-upload-form">
+            <div class="drop-zone" id="modal-drop-zone" style="margin-bottom: 20px;">
+                <span id="modal-prompt" class="drop-zone__prompt">
+                    Drag &amp; drop PDF or <strong>click to browse</strong>
+                </span>
+                <input type="file" name="file" id="modal-file-input" class="drop-zone__input" accept=".pdf" required>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn-theme-toggle typewriter-clean"
+                        onclick="document.getElementById('uploadModal').style.display='none'">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-primary typewriter-clean" id="modal-submit-btn">
+                    <i class="fas fa-brain"></i> Process &amp; Mine
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ── Upload QP Modal ────────────────────────────────────────────────────── -->
+<div id="qpModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content card">
+        <h3 class="typewriter-clean">Upload Question Paper — "{{ subject.name }}"</h3>
+        <p class="typewriter-clean text-muted" style="font-size:0.85rem; margin-bottom:20px;">
+            Upload your VTU question paper PDF. AI will extract and match questions to your notes.
+        </p>
+        <form action="{{ url_for('upload_qp', subject_id=subject.id) }}"
+              method="POST" enctype="multipart/form-data" id="qp-modal-form">
+            <div class="drop-zone" id="qp-modal-drop-zone" style="margin-bottom:20px;">
+                <span id="qp-modal-prompt" class="drop-zone__prompt">
+                    Drag &amp; drop QP PDF or <strong>click to browse</strong>
+                </span>
+                <input type="file" name="file" id="qp-modal-input" accept=".pdf" required class="drop-zone__input">
+            </div>
+            <div style="display:flex; gap:10px; justify-content:flex-end;">
+                <button type="button" class="btn-theme-toggle typewriter-clean"
+                        onclick="document.getElementById('qpModal').style.display='none'">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-primary typewriter-clean" id="qp-modal-submit">
+                    <i class="fas fa-brain"></i> Extract &amp; Match
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────────────────
+function switchTab(evt, tabName) {
+    document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabName).style.display = 'block';
+    evt.currentTarget.classList.add('active');
+}
+
+// ── Q&A display ───────────────────────────────────────────────────────────
+function displayAns(id, btn) {
+    const raw = document.getElementById('raw-ans-' + id).innerHTML;
+    document.getElementById('active-answer').innerHTML = raw;
+    document.querySelectorAll('.qa-item').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+// ── Notes modal drop zone ──────────────────────────────────────────────────
+const modalDropZone = document.getElementById('modal-drop-zone');
+const modalInput    = document.getElementById('modal-file-input');
+
+modalDropZone.addEventListener('click', () => modalInput.click());
+modalInput.addEventListener('change', () => {
+    if (modalInput.files.length)
+        document.getElementById('modal-prompt').innerHTML =
+            `<i class="fas fa-file-pdf" style="color:var(--accent);"></i> <strong>${modalInput.files[0].name}</strong>`;
+});
+setupDrop(modalDropZone, modalInput, 'modal-prompt');
+
+document.getElementById('modal-upload-form').onsubmit = () => {
+    const btn = document.getElementById('modal-submit-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+};
+
+// ── QP modal drop zone ─────────────────────────────────────────────────────
+const qpDropZone = document.getElementById('qp-modal-drop-zone');
+const qpInput    = document.getElementById('qp-modal-input');
+
+qpDropZone.addEventListener('click', () => qpInput.click());
+qpInput.addEventListener('change', () => {
+    if (qpInput.files.length)
+        document.getElementById('qp-modal-prompt').innerHTML =
+            `<i class="fas fa-file-pdf" style="color:var(--accent);"></i> <strong>${qpInput.files[0].name}</strong>`;
+});
+setupDrop(qpDropZone, qpInput, 'qp-modal-prompt');
+
+document.getElementById('qp-modal-form').onsubmit = () => {
+    const btn = document.getElementById('qp-modal-submit');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Extracting...';
+};
+
+// ── Shared drop zone helper ────────────────────────────────────────────────
+function setupDrop(zone, input, promptId) {
+    ['dragover','dragleave','drop'].forEach(e =>
+        zone.addEventListener(e, ev => { ev.preventDefault(); ev.stopPropagation(); }));
+    zone.addEventListener('dragover',  () => zone.classList.add('drop-zone--over'));
+    ['dragleave','drop'].forEach(e =>
+        zone.addEventListener(e, () => zone.classList.remove('drop-zone--over')));
+    zone.addEventListener('drop', e => {
+        const files = e.dataTransfer.files;
+        if (files.length) {
+            input.files = files;
+            document.getElementById(promptId).innerHTML =
+                `<i class="fas fa-file-pdf" style="color:var(--accent);"></i> <strong>${files[0].name}</strong>`;
+        }
+    });
+}
+</script>
+{% endblock %}

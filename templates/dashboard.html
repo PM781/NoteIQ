@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <h1 class="typewriter-clean">Analytics Dashboard</h1>
+    <p class="typewriter-clean">Viewing analysis for: <strong>{{ stats.filename if stats else "No file selected" }}</strong></p>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card stat-card">
+        <h3 class="typewriter-clean"><i class="fas fa-file-alt nav-icon"></i> Text Length</h3>
+        <p class="stat-value typewriter-vintage">
+            {{ stats.raw_char_count if stats else 0 }} <span style="font-size: 0.7rem;">chars</span>
+        </p>
+    </div>
+    
+    <div class="card stat-card">
+        <h3 class="typewriter-clean"><i class="fas fa-pen-nib nav-icon"></i> Word Count</h3>
+        <p class="stat-value typewriter-vintage">
+            {{ stats.clean_word_count if stats else 0 }} <span style="font-size: 0.7rem;">words</span>
+        </p>
+    </div>
+
+    <div class="card stat-card">
+        <h3 class="typewriter-clean"><i class="fas fa-layer-group nav-icon"></i> Reading Level</h3>
+        <p class="stat-value typewriter-vintage">
+            {{ stats.complexity_level if stats else "Pending" }}
+            <span style="font-size: 0.7rem; display: block; color: var(--accent);">
+                Score: {{ stats.complexity_score if stats else 0 }}
+            </span>
+        </p>
+    </div>
+</div>
+
+<div class="dashboard-main-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    
+    <div class="card chart-card">
+        <h3 class="typewriter-clean"><i class="fas fa-key nav-icon"></i> Key Terms</h3>
+        <div id="keyword-container" style="height: 300px; position: relative;">
+            <canvas id="keywordsChart"></canvas>
+            {% if not stats %}
+                <p class="placeholder-text typewriter-clean">Upload a file to see keyword ranking.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card summary-card" style="border-left: 5px solid var(--accent);">
+        <h3 class="typewriter-clean"><i class="fas fa-robot nav-icon"></i> Intelligence Summary</h3>
+        <div class="summary-box">
+            {% if stats and stats.summary %}
+                <p class="typewriter-vintage">{{ stats.summary }}</p>
+            {% else %}
+                <p class="placeholder-text typewriter-clean">Your summary will appear here once Engine 3 is fully integrated.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="card graph-card" style="margin-top: 20px;">
+    <h3 class="typewriter-clean"><i class="fas fa-network-wired nav-icon"></i> Concept Relationship Web</h3>
+    <div id="concept-map-container" style="height: 400px; display: flex; align-items: center; justify-content: center;">
+        {% if stats and stats.concept_map %}
+            <p class="typewriter-clean" style="color: var(--text-muted);">Interactive Map Rendering...</p>
+        {% else %}
+            <p class="placeholder-text typewriter-clean">Analyze a document to generate the visual web.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    const keywordData = {{ stats.keywords|tojson if stats else '[]' }};
+    
+    if (keywordData.length > 0) {
+        const labels = keywordData.map(item => item[0]);
+        const values = keywordData.map(item => item[1]);
+
+        const ctx = document.getElementById('keywordsChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Importance Score',
+                    data: values,
+                    backgroundColor: 'rgba(66, 107, 194, 0.6)',
+                    borderColor: 'rgba(66, 107, 194, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { display: false, grid: { display: false } },
+                    y: { 
+                        grid: { display: false },
+                        ticks: {
+                            font: { family: "'Courier Prime', monospace" },
+                            color: '#426bc2'
+                        }
+                    }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

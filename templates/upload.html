@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <h1 class="typewriter-clean">Upload</h1>
+    <p class="typewriter-clean text-muted">Upload your notes and question papers for AI-powered analysis.</p>
+</div>
+
+<!-- Two-column upload layout -->
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start;">
+
+    <!-- ── LEFT: Upload Notes ──────────────────────────────────────────── -->
+    <div class="card" style="border-top: 3px solid var(--midnight-green);">
+        <h3 class="typewriter-clean" style="margin-bottom: 4px;">
+            <i class="fas fa-file-lines nav-icon"></i> Upload Notes
+        </h3>
+        <p class="typewriter-clean text-muted" style="font-size:0.82rem; margin-bottom:20px;">
+            AI will mine Q&amp;A pairs from your notes automatically.
+        </p>
+        <form action="{{ url_for('upload') }}" method="POST" enctype="multipart/form-data" id="upload-form">
+
+            <div class="form-group" style="margin-bottom: 20px;">
+                <label class="typewriter-clean" style="display:block; margin-bottom:8px; font-weight:600;">
+                    <i class="fas fa-book"></i> Assign to Subject
+                    <span style="color: var(--danger-color);">*</span>
+                </label>
+                {% if subjects %}
+                    <select name="subject_id" required class="typewriter-clean"
+                            style="width:100%; padding:10px 14px; border-radius:6px; border:1px solid var(--border-color); background:var(--bg-card); color:var(--text-main); font-family:inherit; font-size:0.9rem;">
+                        <option value="">— Select a subject —</option>
+                        {% for subject in subjects %}
+                            <option value="{{ subject.id }}">{{ subject.name }}</option>
+                        {% endfor %}
+                    </select>
+                {% else %}
+                    <div class="alert alert-warning typewriter-clean" style="margin-top:0;">
+                        <i class="fas fa-triangle-exclamation"></i>
+                        No subjects yet. <a href="{{ url_for('subjects') }}">Create one first</a>.
+                    </div>
+                    <input type="hidden" name="subject_id" value="">
+                {% endif %}
+            </div>
+
+            <div class="drop-zone" id="notes-drop-zone">
+                <span class="drop-zone__prompt" id="notes-prompt">
+                    Drag &amp; drop PDF here or <strong>click to browse</strong>
+                </span>
+                <input type="file" name="file" class="drop-zone__input" id="notes-file-input" accept=".pdf" required>
+            </div>
+
+            <div class="upload-actions" style="margin-top:16px;">
+                <button type="submit" class="btn-primary typewriter-clean" id="analyze-btn"
+                        {% if not subjects %}disabled{% endif %} style="width:100%;">
+                    <i class="fas fa-brain"></i> Analyze &amp; Mine Notes
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ── RIGHT: Upload Question Paper ───────────────────────────────── -->
+    <div class="card" style="border-top: 3px solid var(--rosy-brown);">
+        <h3 class="typewriter-clean" style="margin-bottom: 4px;">
+            <i class="fas fa-file-circle-question nav-icon"></i> Upload Question Paper
+        </h3>
+        <p class="typewriter-clean text-muted" style="font-size:0.82rem; margin-bottom:20px;">
+            AI extracts VTU exam questions and matches them to your notes.
+        </p>
+        <form action="" method="POST" enctype="multipart/form-data" id="qp-form">
+
+            <div class="form-group" style="margin-bottom: 20px;">
+                <label class="typewriter-clean" style="display:block; margin-bottom:8px; font-weight:600;">
+                    <i class="fas fa-book"></i> Assign to Subject
+                    <span style="color: var(--danger-color);">*</span>
+                </label>
+                {% if subjects %}
+                    <select name="subject_id" id="qp-subject-select" required class="typewriter-clean"
+                            style="width:100%; padding:10px 14px; border-radius:6px; border:1px solid var(--border-color); background:var(--bg-card); color:var(--text-main); font-family:inherit; font-size:0.9rem;"
+                            onchange="updateQPAction(this.value)">
+                        <option value="">— Select a subject —</option>
+                        {% for subject in subjects %}
+                            <option value="{{ subject.id }}">{{ subject.name }}</option>
+                        {% endfor %}
+                    </select>
+                {% else %}
+                    <div class="alert alert-warning typewriter-clean" style="margin-top:0;">
+                        <i class="fas fa-triangle-exclamation"></i>
+                        No subjects yet. <a href="{{ url_for('subjects') }}">Create one first</a>.
+                    </div>
+                    <input type="hidden" name="subject_id" value="">
+                {% endif %}
+            </div>
+
+            <div class="drop-zone" id="qp-drop-zone">
+                <span class="drop-zone__prompt" id="qp-prompt">
+                    Drag &amp; drop QP PDF here or <strong>click to browse</strong>
+                </span>
+                <input type="file" name="file" class="drop-zone__input" id="qp-file-input" accept=".pdf" required>
+            </div>
+
+            <div style="margin-top:16px;">
+                <button type="submit" class="btn-primary typewriter-clean" id="qp-btn"
+                        {% if not subjects %}disabled{% endif %}
+                        style="width:100%; background: var(--rosy-brown); border-color: var(--rosy-brown);">
+                    <i class="fas fa-magnifying-glass"></i> Extract &amp; Match Questions
+                </button>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<div id="loader" style="display:none; text-align:center; margin-top:20px;">
+    <p class="typewriter-clean">Processing with NoteIQ AI Engines... This may take a moment.</p>
+</div>
+
+<script>
+// ── Notes drop zone ────────────────────────────────────────────────────────
+const notesZone  = document.getElementById('notes-drop-zone');
+const notesInput = document.getElementById('notes-file-input');
+
+notesZone.addEventListener('click', () => notesInput.click());
+notesInput.addEventListener('change', () => {
+    if (notesInput.files.length) updatePrompt('notes-prompt', notesInput.files[0].name);
+});
+setupDropZone(notesZone, notesInput, 'notes-prompt');
+
+// ── QP drop zone ───────────────────────────────────────────────────────────
+const qpZone  = document.getElementById('qp-drop-zone');
+const qpInput = document.getElementById('qp-file-input');
+
+qpZone.addEventListener('click', () => qpInput.click());
+qpInput.addEventListener('change', () => {
+    if (qpInput.files.length) updatePrompt('qp-prompt', qpInput.files[0].name);
+});
+setupDropZone(qpZone, qpInput, 'qp-prompt');
+
+function setupDropZone(zone, input, promptId) {
+    ['dragover','dragleave','drop'].forEach(e =>
+        zone.addEventListener(e, ev => { ev.preventDefault(); ev.stopPropagation(); }));
+    zone.addEventListener('dragover',  () => zone.classList.add('drop-zone--over'));
+    ['dragleave','drop'].forEach(e =>
+        zone.addEventListener(e, () => zone.classList.remove('drop-zone--over')));
+    zone.addEventListener('drop', e => {
+        const files = e.dataTransfer.files;
+        if (files.length) {
+            input.files = files;
+            updatePrompt(promptId, files[0].name);
+        }
+    });
+}
+
+function updatePrompt(promptId, fileName) {
+    document.getElementById(promptId).innerHTML =
+        `<i class="fas fa-file-pdf" style="font-size:2rem; color:var(--accent-color);"></i><br>
+         <strong>${fileName}</strong><br>
+         <small style="color:var(--text-muted);">Click to change</small>`;
+}
+
+// ── QP form action updates dynamically based on selected subject ───────────
+function updateQPAction(subjectId) {
+    const form = document.getElementById('qp-form');
+    if (subjectId) {
+        form.action = `/subjects/${subjectId}/upload_qp`;
+    }
+}
+
+// ── Loading screen on submit ───────────────────────────────────────────────
+document.getElementById('upload-form').onsubmit = () => {
+    document.getElementById('loader').style.display   = 'block';
+    document.getElementById('analyze-btn').disabled  = true;
+    document.getElementById('analyze-btn').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+};
+
+document.getElementById('qp-form').onsubmit = function(e) {
+    const select = document.getElementById('qp-subject-select');
+    if (!select || !select.value) {
+        e.preventDefault();
+        alert('Please select a subject for the question paper.');
+        return;
+    }
+    document.getElementById('loader').style.display = 'block';
+    document.getElementById('qp-btn').disabled      = true;
+    document.getElementById('qp-btn').innerHTML     = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+};
+</script>
+{% endblock %}

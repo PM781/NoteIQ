@@ -66,7 +66,7 @@ NoteIQ/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/NoteIQ.git
+git clone https://github.com/PM781/NoteIQ.git
 cd NoteIQ
 ```
 

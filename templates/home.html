@@ -18,7 +18,7 @@
 
         <div class="card reminder-card">
             <h3 class="typewriter-clean"><i class="fas fa-thumbtack"></i> Reminder</h3>
-            <textarea id="reminder-text" class="reminder-input typewriter-clean" placeholder="Gonna forget something? Note it down here...">{{ request.cookies.get('reminder', '') }}</textarea>
+            <textarea id="reminder-text" class="reminder-input typewriter-clean" placeholder="Gonna forget something? Note it down here..."></textarea>
             <div class="reminder-footer">
                 <button class="btn-save-reminder" onclick="saveReminder()"><i class="fas fa-save"></i> Save</button>
                 <span class="last-updated" id="last-updated">Last updated: ---</span>
@@ -26,14 +26,10 @@
         </div>
     </div>
 
-    <div class="card motivation-card full-width">
-        <div class="card-header-actions">
-            <h3 class="typewriter-clean">Believe Yourself</h3>
-            <button class="btn-icon-only" title="Refresh Quote" onclick="refreshQuote()"><i class="fas fa-sync-alt"></i></button>
-        </div>
-        <div class="motivation-content">
-            <p class="quote-text typewrite-clean" id="quote-text">"Consistency compounds faster than cramming."</p>
-        </div>
+    <div class="card full-width" style="display:flex; align-items:center; gap:1rem; padding:0.75rem 1.25rem; min-height:unset;">
+        <span class="typewriter-clean" style="font-size:0.72rem; font-weight:700; letter-spacing:0.08em; opacity:0.45; text-transform:uppercase; white-space:nowrap;">Believe Yourself</span>
+        <p class="typewriter-clean" id="quote-text" style="margin:0; font-size:0.93rem; font-style:italic; flex:1; line-height:1.4;">"..."</p>
+        <button class="btn-icon-only" title="Refresh Quote" onclick="fetchQuote()" style="opacity:0.5; flex-shrink:0;"><i class="fas fa-sync-alt"></i></button>
     </div>
 
     <div class="card progress-section full-width">
@@ -70,39 +66,40 @@
 </div>
 
 <script>
-const quotes = [
-    "Consistency compounds faster than cramming.",
-    "Every expert was once a beginner.",
-    "Learning is not a sprint — it's a marathon.",
-    "Review today what you want to remember tomorrow.",
-    "The more you study, the luckier you get.",
-    "Discipline is just doing what needs to be done, even when you don't feel like it.",
-    "Small progress is still progress.",
-    "Your future self is watching — study well.",
-];
-
-function refreshQuote() {
-    const q = quotes[Math.floor(Math.random() * quotes.length)];
-    document.getElementById('quote-text').textContent = `"${q}"`;
-}
+// ── Reminder (localStorage only) ──────────────────────────────────────────
+const REMINDER_KEY = 'noteiq_reminder_v2';
+const REMINDER_TS  = 'noteiq_reminder_ts_v2';
 
 function saveReminder() {
     const text = document.getElementById('reminder-text').value;
-    document.cookie = `reminder=${encodeURIComponent(text)};path=/;max-age=2592000`;
-    const now = new Date();
-    document.getElementById('last-updated').textContent = `Last updated: ${now.toLocaleTimeString()}`;
+    const now  = new Date().toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+    });
+    localStorage.setItem(REMINDER_KEY, text);
+    localStorage.setItem(REMINDER_TS,  now);
+    document.getElementById('last-updated').textContent = 'Last updated: ' + now;
 }
 
-// Load reminder from cookie on page load
-window.onload = function() {
-    const cookies = document.cookie.split(';').reduce((acc, c) => {
-        const [k, v] = c.trim().split('=');
-        acc[k] = decodeURIComponent(v || '');
-        return acc;
-    }, {});
-    if (cookies['reminder']) {
-        document.getElementById('reminder-text').value = cookies['reminder'];
+(function loadReminder() {
+    const saved = localStorage.getItem(REMINDER_KEY);
+    const ts    = localStorage.getItem(REMINDER_TS);
+    if (saved !== null) document.getElementById('reminder-text').value = saved;
+    document.getElementById('last-updated').textContent = ts ? 'Last updated: ' + ts : 'Last updated: —';
+})();
+
+// ── Quote (Groq, fresh each reload) ───────────────────────────────────────
+async function fetchQuote() {
+    const el = document.getElementById('quote-text');
+    el.style.opacity = '0.3';
+    try {
+        const res  = await fetch('/api/quote');
+        const data = await res.json();
+        el.textContent = '“' + data.quote + '”';
+    } catch {
+        el.textContent = '“One focused hour beats ten distracted ones.”';
     }
-};
+    el.style.opacity = '1';
+}
+fetchQuote();
 </script>
 {% endblock %}

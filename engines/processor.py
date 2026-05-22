@@ -45,7 +45,7 @@ def _parse_json(raw, label="response"):
 # ── Text Extraction ────────────────────────────────────────────────────────
 
 def extract_raw_text(filepath):
-    """Parses text from PDF, DOCX, or PPTX files."""
+    """Parses text from PDF"""
     ext = os.path.splitext(filepath)[1].lower()
     text = ""
     if ext == ".pdf":
@@ -71,19 +71,22 @@ def ai_mine_knowledge(text):
     Extracts topic-based knowledge chunks from student notes.
     Each chunk is a self-contained answer to a potential VTU exam question.
     """
-    prompt = f"""You are analyzing VTU university exam notes for an Indian engineering student.
+    prompt = f"""You are analyzing VTU university exam notes for an engineering student.
 
-Extract 8-12 key knowledge chunks from the text below.
+Extract 8 key knowledge chunks from the text below.
 Each chunk should cover one important concept and be suitable as a detailed answer to an 8-mark VTU exam question.
 
 Rules:
 - "question" must name the specific concept (e.g. "What is deadlock?", "Explain paging in OS")
-- "answer" must be detailed, exam-ready, 150-200 words
+- "marks" : look for patterns like [8M], (10), 8 Marks, etc. If not found use '?'
+- "answer" must be detailed, exam-ready, 200-300 words
 - Cover all major topics present in the text
 - Respond ONLY in valid JSON array, no markdown, no extra text
 
+Important: Do NOT extract page headers, instructions, or table headings.
+
 Format:
-[{{"question": "What is X?", "answer": "detailed explanation..."}}]
+[{{"question": "Write x /Differentiate x/ Explain x/What is x?", "answer": "detailed explanation..."}}]
 
 Notes text:
 {text[:12000]}"""
@@ -102,7 +105,7 @@ def ai_extract_qp_questions(text):
 Extract ALL exam questions from the text below.
 For each question identify:
 - The full question text
-- Marks allocated (typically 8 or 16)
+- Marks allocated (typically 8 or 10)
 - Module number if visible (else use 0)
 
 Respond ONLY in valid JSON array, no markdown, no extra text:
@@ -153,3 +156,58 @@ Respond ONLY with the numeric ID — nothing else, no explanation."""
         import re
         nums = re.findall(r'\d+', raw)
         return int(nums[0]) if nums else None
+
+# ── MCQ Generation ─────────────────────────────────────────────────────────
+
+def ai_generate_mcq_options(question, correct_answer, subject_name=""):
+    """
+    Given a question and its correct answer, generates 3 plausible but wrong
+    distractors. Returns a dict with 'options' (shuffled list of 4) and
+    'correct_answer' (the exact correct option string).
+    """
+    import random as _random
+
+    subject_hint = f" The subject is {subject_name}." if subject_name else ""
+
+    prompt = f"""You are creating a multiple choice question for a university exam.{subject_hint}
+
+Question: {question}
+
+Correct answer: {correct_answer[:300]}
+
+Generate exactly 3 WRONG but plausible distractor options for this question.
+Each distractor should be a short, clear answer (1-2 sentences max) that sounds plausible but is factually incorrect 
+Do NOT repeat the correct answer or rephrase it.
+
+Respond ONLY in valid JSON, no markdown:
+{{"distractors": ["wrong option 1", "wrong option 2", "wrong option 3"]}}"""
+
+    raw = _ask(prompt, max_tokens=400)
+    print(f"[Groq] mcq_options raw preview: {raw[:200]}")
+
+    try:
+        text = raw.strip()
+        if text.startswith("```"):
+            parts = text.split("```")
+            text = parts[1] if len(parts) > 1 else text
+            if text.startswith("json"):
+                text = text[4:]
+        text = text.strip()
+        parsed = json.loads(text)
+        distractors = parsed.get("distractors", [])
+        if len(distractors) < 3:
+            return None
+
+        # Trim correct answer to a clean readable length
+        correct_short = correct_answer[:250].strip()
+
+        options = [correct_short] + [d[:250].strip() for d in distractors[:3]]
+        _random.shuffle(options)
+
+        return {
+            "options": options,
+            "correct_answer": correct_short
+        }
+    except (json.JSONDecodeError, KeyError) as e:
+        print(f"[Groq] mcq_options parse error: {e}\nRaw: {raw[:300]}")
+        return None

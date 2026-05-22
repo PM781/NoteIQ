@@ -4,7 +4,7 @@
 <div class="test-container">
     <div class="top-header" style="margin-bottom: 24px;">
         <div>
-            <h1 class="typewriter-clean">{{ subject.name }} — MCQ Practice</h1>
+            <h1 class="typewriter-clean">{{ subject.name }} &mdash; MCQ Practice</h1>
             <p class="typewriter-clean text-muted">Select the best answer. Results save to your progress automatically.</p>
         </div>
         <a href="{{ url_for('subject_detail', subject_id=subject.id) }}" class="btn-theme-toggle typewriter-clean">
@@ -12,79 +12,164 @@
         </a>
     </div>
 
-    <form action="{{ url_for('submit_test', subject_id=subject.id) }}" method="POST" id="test-form">
-        <input type="hidden" name="total" value="{{ questions|length }}">
-        <input type="hidden" name="score" id="score-input" value="0">
+    <!-- Loading state -->
+    <div class="card test-card fade-in" id="mcq-loading">
+        <p class="typewriter-clean text-muted" style="text-align:center; padding: 32px 0;">
+            <i class="fas fa-spinner fa-spin" style="margin-right:8px;"></i> Generating question...
+        </p>
+    </div>
 
-        <div class="test-flow">
-            {% for q in questions %}
-            <div class="card test-card fade-in" id="q-block-{{ q.id }}">
-                <p class="typewriter-clean text-muted" style="font-size: 0.8rem; margin-bottom: 8px;">
-                    Question {{ loop.index }} of {{ questions|length }}
-                </p>
-                <p class="question-text typewriter-vintage">
-                    {{ q.question }}
-                </p>
-
-                <div class="mcq-options-container">
-                    {% for opt in q.options %}
-                    <label class="mcq-option" id="label-{{ q.id }}-{{ loop.index }}">
-                        <input type="radio" name="q_{{ q.id }}" value="{{ opt }}" data-correct="{{ q.correct_answer }}" onclick="gradeAnswer('{{ q.id }}', this, 'label-{{ q.id }}-{{ loop.index }}')" required>
-                        <span>{{ opt }}</span>
-                    </label>
-                    {% endfor %}
-                </div>
-
-                <div id="feedback-{{ q.id }}" class="mcq-feedback"></div>
-            </div>
-            {% endfor %}
-        </div>
-
-        <div class="test-footer">
-            <div id="score-display" class="typewriter-clean">
-                Score: <strong id="live-score">0</strong> / {{ questions|length }}
-            </div>
-            <button type="submit" class="btn-primary typewriter-clean" id="finish-btn">
-                <i class="fas fa-flag-checkered"></i> Finish &amp; Save Progress
+    <!-- Active question card -->
+    <div class="card test-card fade-in" id="mcq-card" style="display:none;">
+        <p class="typewriter-clean text-muted" id="mcq-progress" style="font-size:0.8rem; margin-bottom:8px;"></p>
+        <p class="question-text typewriter-vintage" id="mcq-question"></p>
+        <div class="mcq-options-container" id="mcq-options"></div>
+        <div id="mcq-feedback" class="mcq-feedback"></div>
+        <div style="margin-top:16px; display:none;" id="mcq-next-wrap">
+            <button class="btn-primary typewriter-clean" onclick="nextQuestion()">
+                Next Question <i class="fas fa-arrow-right"></i>
             </button>
         </div>
-    </form>
+    </div>
+
+    <!-- Done state -->
+    <div class="card test-card fade-in" id="mcq-done" style="display:none; text-align:center; padding: 48px 24px;">
+        <h2 class="typewriter-vintage" style="margin-bottom:16px;">Quiz Complete!</h2>
+        <div class="stat-value" id="mcq-final-score" style="font-size:2.5rem; margin-bottom:8px;"></div>
+        <p class="typewriter-clean text-muted" id="mcq-final-msg" style="margin-bottom:28px;"></p>
+        <div style="display:flex; gap:12px; justify-content:center;">
+            <a href="{{ url_for('generate_mcq', subject_id=subject.id) }}" class="btn-theme-toggle typewriter-clean">
+                <i class="fas fa-redo"></i> Retry
+            </a>
+            <a href="{{ url_for('tests') }}" class="btn-primary typewriter-clean">
+                <i class="fas fa-flag-checkered"></i> Back to Tests
+            </a>
+        </div>
+    </div>
+
+    <!-- Live score bar -->
+    <div class="test-footer" id="score-bar" style="display:none;">
+        <div class="typewriter-clean">
+            Score: <strong id="live-score">0</strong> / <span id="live-total">0</span>
+        </div>
+    </div>
 </div>
 
 <script>
-const scores = {};
+const QUEUE      = {{ queue | tojson }};   // [[kb_id, question_text], ...]
+const TOTAL      = {{ total }};
+const SUBJECT_ID = {{ subject.id }};
 
-function gradeAnswer(qId, radioBtn, labelId) {
-    const block = document.getElementById('q-block-' + qId);
-    const options = block.querySelectorAll('input[type="radio"]');
-    const allLabels = block.querySelectorAll('.mcq-option');
-    const feedback = document.getElementById('feedback-' + qId);
-    const selectedLabel = document.getElementById(labelId);
-    
-    // Lock in the answer
-    options.forEach(opt => {
-        opt.disabled = true;
-        opt.parentElement.classList.add('disabled');
+let current      = 0;
+let score        = 0;
+let answered     = false;
+let correctAnswer = "";
+
+async function loadQuestion() {
+    if (current >= TOTAL) { showDone(); return; }
+
+    // Show loading, hide card
+    document.getElementById('mcq-loading').style.display = 'block';
+    document.getElementById('mcq-card').style.display    = 'none';
+    document.getElementById('mcq-feedback').className    = 'mcq-feedback';
+    document.getElementById('mcq-feedback').innerHTML    = '';
+    document.getElementById('mcq-next-wrap').style.display = 'none';
+
+    const [kbId] = QUEUE[current];
+
+    try {
+        const res  = await fetch(`/subjects/${SUBJECT_ID}/mcq/question/${kbId}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        correctAnswer = data.correct_answer;
+        answered = false;
+
+        document.getElementById('mcq-progress').textContent =
+            `Question ${current + 1} of ${TOTAL}`;
+        document.getElementById('mcq-question').textContent = data.question;
+
+        const optDiv = document.getElementById('mcq-options');
+        optDiv.innerHTML = '';
+        data.options.forEach((opt, i) => {
+            const label = document.createElement('label');
+            label.className = 'mcq-option';
+            label.id = `opt-${i}`;
+            label.innerHTML = `<input type="radio" name="mcq_choice" value="${i}"><span>${opt}</span>`;
+            label.addEventListener('click', () => selectOption(opt, label, data.options));
+            optDiv.appendChild(label);
+        });
+
+        document.getElementById('mcq-loading').style.display = 'none';
+        document.getElementById('mcq-card').style.display    = 'block';
+        document.getElementById('score-bar').style.display   = 'flex';
+        document.getElementById('live-total').textContent    = TOTAL;
+
+    } catch(e) {
+        console.error('[MCQ] Error loading question:', e);
+        // Skip silently and move on
+        current++;
+        loadQuestion();
+    }
+}
+
+function selectOption(chosen, clickedLabel, allOptions) {
+    if (answered) return;
+    answered = true;
+
+    const isCorrect = chosen.trim() === correctAnswer.trim();
+    if (isCorrect) score++;
+
+    // Disable all options and highlight correct/incorrect
+    document.querySelectorAll('.mcq-option').forEach(label => {
+        label.style.pointerEvents = 'none';
+        label.classList.add('disabled');
+        const optText = label.querySelector('span').textContent.trim();
+        if (optText === correctAnswer.trim()) label.classList.add('is-correct');
     });
+    if (!isCorrect) clickedLabel.classList.add('is-incorrect');
 
-    const isCorrect = radioBtn.value === radioBtn.getAttribute('data-correct');
-    scores[qId] = isCorrect ? 1 : 0;
-
-    // Apply CSS classes based on result
+    // Feedback
+    const fb = document.getElementById('mcq-feedback');
     if (isCorrect) {
-        selectedLabel.classList.add('is-correct');
-        feedback.classList.add('show-correct');
-        feedback.innerHTML = '<i class="fas fa-check-circle"></i> Correct!';
+        fb.classList.add('show-correct');
+        fb.innerHTML = '<i class="fas fa-check-circle"></i> Correct!';
     } else {
-        selectedLabel.classList.add('is-incorrect');
-        feedback.classList.add('show-incorrect');
-        feedback.innerHTML = '<i class="fas fa-times-circle"></i> Incorrect. The correct answer is:<br><br><strong>' + radioBtn.getAttribute('data-correct') + '</strong>';
+        fb.classList.add('show-incorrect');
+        fb.innerHTML = `<i class="fas fa-times-circle"></i> Incorrect. Correct answer:<br><br><strong>${correctAnswer}</strong>`;
     }
 
-    // Tally score
-    const total_score = Object.values(scores).reduce((a, b) => a + b, 0);
-    document.getElementById('live-score').textContent = total_score;
-    document.getElementById('score-input').value = total_score; 
+    document.getElementById('live-score').textContent    = score;
+    document.getElementById('mcq-next-wrap').style.display = 'block';
 }
+
+function nextQuestion() {
+    current++;
+    loadQuestion();
+}
+
+function showDone() {
+    document.getElementById('mcq-card').style.display    = 'none';
+    document.getElementById('mcq-loading').style.display = 'none';
+    document.getElementById('score-bar').style.display   = 'none';
+    document.getElementById('mcq-done').style.display    = 'block';
+
+    const pct = TOTAL > 0 ? Math.round((score / TOTAL) * 100) : 0;
+    document.getElementById('mcq-final-score').textContent = `${score} / ${TOTAL} (${pct}%)`;
+    document.getElementById('mcq-final-msg').textContent   =
+        pct >= 75 ? 'Great job! Keep it up.' :
+        pct >= 50 ? 'Decent effort — review the missed ones.' :
+                    'Needs more review — upload more notes and try again.';
+
+    // Save score to DB
+    fetch(`/subjects/${SUBJECT_ID}/save_test_score`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ score: score, total: TOTAL })
+    }).catch(e => console.error('Score save failed:', e));
+}
+
+// Kick off
+loadQuestion();
 </script>
 {% endblock %}

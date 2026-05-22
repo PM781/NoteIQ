@@ -367,24 +367,69 @@ def generate_mcq(subject_id):
 
     sample_size = min(len(all_knowledge), 6)
     sampled = random.sample(all_knowledge, sample_size)
+    # Pass only IDs — options are generated on demand via AJAX to stay within token limits
+    queue = [[k.id, k.question] for k in sampled]
+    return render_template('mcq_test.html', subject=subject, queue=queue, total=len(queue))
 
-    questions = []
-    for item in sampled:
-        # Use other answers as distractors
-        distractors = [k.answer[:80] for k in all_knowledge if k.id != item.id]
-        random.shuffle(distractors)
-        while len(distractors) < 3:
-            distractors.append("None of the above")
-        options = [item.answer[:80]] + distractors[:3]
-        random.shuffle(options)
-        questions.append({
-            "id": item.id,
-            "question": item.question,
-            "options": options,
-            "correct_answer": item.answer[:80]
-        })
 
-    return render_template('mcq_test.html', subject=subject, questions=questions)
+@app.route("/subjects/<int:subject_id>/mcq/question/<int:kb_id>")
+@login_required
+def mcq_single_question(subject_id, kb_id):
+    """AJAX: generates options for one MCQ question on demand."""
+    from engines.processor import ai_generate_mcq_options
+    item = db.session.get(KnowledgeBase, kb_id)
+    if not item or item.subject_id != subject_id:
+        return jsonify({"error": "Not found"}), 404
+    subject = db.session.get(Subject, subject_id)
+    try:
+        mcq = ai_generate_mcq_options(item.question, item.answer, subject.name)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    if not mcq:
+        return jsonify({"error": "Generation failed"}), 500
+    return jsonify({
+        "id": item.id,
+        "question": item.question,
+        "options": mcq["options"],
+        "correct_answer": mcq["correct_answer"]
+    })
+
+
+@app.route("/api/quote")
+@login_required
+def api_quote():
+    """AJAX: generates a fresh motivational quote via Groq."""
+    try:
+        response = client.chat.completions.create(
+            model="llama-3.1-8b-instant",
+            messages=[{"role": "user", "content":
+                "Give me ONE short original motivational quote (max 12 words) for a university student. "
+                "Do NOT use a famous quote or a known author. Respond with ONLY the quote — no author, no quotation marks, no extra text."}],
+            max_tokens=35,
+            temperature=1.1
+        )
+        quote = response.choices[0].message.content.strip().strip('"').strip("'")
+        return jsonify({"quote": quote})
+    except Exception as e:
+        print(f"[Quote API] Error: {e}")
+        return jsonify({"quote": "One focused hour beats ten distracted ones."})
+
+
+@app.route("/subjects/<int:subject_id>/save_test_score", methods=["POST"])
+@login_required
+def save_test_score(subject_id):
+    """AJAX: saves MCQ score from the on-demand quiz flow."""
+    subject = db.session.get(Subject, subject_id)
+    if not subject or subject.user_id != current_user.id:
+        return jsonify({"error": "Unauthorized"}), 403
+    data = request.get_json()
+    score = data.get("score", 0)
+    total = data.get("total", 1)
+    if total > 0:
+        test = Test(score=score, total_marks=total, subject_id=subject_id)
+        db.session.add(test)
+        db.session.commit()
+    return jsonify({"ok": True})
 
 # ── PROGRESS ──────────────────────────────────────────────────────────────────
 

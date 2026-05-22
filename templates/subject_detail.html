@@ -9,7 +9,14 @@
                 <a href="{{ url_for('subjects') }}" style="color: inherit; text-decoration: none;">Subjects</a>
                 &nbsp;/&nbsp; {{ subject.name }}
             </nav>
-            <h1 class="typewriter-clean">{{ subject.name }}</h1>
+            <h1 class="typewriter-clean" style="display:flex; align-items:center; gap:10px;">
+                {{ subject.name }}
+                <button class="btn-icon-only subject-rename-btn"
+                    onclick="document.getElementById('renameModal').style.display='flex'"
+                    title="Edit subject name">
+                    <i class="fas fa-pen"></i>
+                </button>
+            </h1>
         </div>
         <div class="header-actions" style="display: flex; gap: 10px;">
             <a href="{{ url_for('generate_test', subject_id=subject.id) }}" class="btn-theme-toggle typewriter-clean">
@@ -26,7 +33,7 @@
         </div>
     </div>
 
-    <!-- ── Tabs ─────────────────────────────────────────────────────────── -->
+    <!-- ── Tabs ──────────────────────────────────────────────────────────── -->
     <div class="tabs-container typewriter-clean">
         <button class="tab-btn active" onclick="switchTab(event, 'study-hub')">Study Hub</button>
         <button class="tab-btn" onclick="switchTab(event, 'source-notes')">Source Notes</button>
@@ -36,6 +43,7 @@
     <!-- ── Study Hub tab ─────────────────────────────────────────────────── -->
     <div id="study-hub" class="tab-pane active">
         <div class="qa-layout">
+
             <div class="qa-sidebar card">
                 <h3 class="typewriter-clean" style="font-size: 1rem; margin-bottom: 15px;">
                     <i class="fas fa-list-ul"></i> Mined Questions
@@ -128,7 +136,7 @@
                                 <details>
                                     <summary class="typewriter-clean"
                                              style="cursor:pointer; color: var(--accent);">
-                                        View Answer
+                                        ▶ View Answer
                                     </summary>
                                     <p style="margin-top: 10px; line-height: 1.7;">
                                         {{ qp.matched_knowledge.answer }}
@@ -205,6 +213,31 @@
                 </button>
                 <button type="submit" class="btn-primary typewriter-clean" id="qp-modal-submit">
                     <i class="fas fa-brain"></i> Extract &amp; Match
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ── Rename Subject Modal ───────────────────────────────────────────────── -->
+<div id="renameModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content card" style="max-width: 420px;">
+        <h3 class="typewriter-vintage">Rename Subject</h3>
+        <p class="typewriter-clean text-muted" style="font-size:0.85rem; margin-bottom:20px;">
+            Enter a new name for "{{ subject.name }}"
+        </p>
+        <form action="/subjects/{{ subject.id }}/edit" method="POST">
+            <input type="text" name="name" value="{{ subject.name }}"
+                   required class="typewriter-clean"
+                   style="margin-bottom:20px;"
+                   placeholder="e.g. Advanced DBMS">
+            <div style="display:flex; gap:10px; justify-content:flex-end;">
+                <button type="button" class="btn-theme-toggle typewriter-clean"
+                        onclick="document.getElementById('renameModal').style.display='none'">
+                    Cancel
+                </button>
+                <button type="submit" class="btn-primary typewriter-clean">
+                    <i class="fas fa-check"></i> Save
                 </button>
             </div>
         </form>

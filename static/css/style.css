@@ -717,6 +717,18 @@ textarea:focus { border-color: var(--midnight-green); }
 }
 body.dark-theme .quote-text { color: var(--beige); }
 
+/* Reminder card — green in light, bright blue in dark */
+body.dark-theme .reminder-card {
+    background-color: #197e90;
+    border-color: #2490d4;
+}
+body.dark-theme .reminder-card h3 { border-bottom-color: rgba(255,255,255,0.2); }
+body.dark-theme .btn-save-reminder {
+    background: rgba(255,255,255,0.15);
+    border-color: rgba(255,255,255,0.3);
+}
+body.dark-theme .btn-save-reminder:hover { background: rgba(255,255,255,0.25); }
+
 /* Progress section */
 .progress-section { border-left: 4px solid var(--midnight-green); }
 

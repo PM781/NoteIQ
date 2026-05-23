@@ -25,21 +25,66 @@ def _ask(prompt, max_tokens=2048):
 
 
 def _parse_json(raw, label="response"):
-    """Strips markdown fences and parses JSON safely."""
+    """Strips markdown fences and parses JSON safely with fallback recovery."""
+    import re as _re
     text = raw.strip()
+
+    # Strip markdown fences
     if text.startswith("```"):
         parts = text.split("```")
         text = parts[1] if len(parts) > 1 else text
         if text.startswith("json"):
             text = text[4:]
     text = text.strip()
+
+    # Attempt 1: direct parse
     try:
         result = json.loads(text)
         print(f"[Groq] {label}: parsed {len(result)} items")
         return result
-    except json.JSONDecodeError as e:
-        print(f"[Groq] {label} JSON parse failed: {e}\nRaw: {raw[:300]}")
-        return []
+    except json.JSONDecodeError:
+        pass
+
+    # Attempt 2: extract each {...} object individually and parse one by one
+    # This handles cases where one bad object breaks the whole array
+    recovered = []
+    # Find all {...} blocks
+    depth = 0
+    start = None
+    for i, ch in enumerate(text):
+        if ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0 and start is not None:
+                chunk = text[start:i+1]
+                try:
+                    obj = json.loads(chunk)
+                    recovered.append(obj)
+                except json.JSONDecodeError:
+                    # Try sanitizing inner quotes in string values
+                    try:
+                        # Replace any unescaped quotes inside value strings
+                        sanitized = _re.sub(
+                            r'(?<=[:{,\[]\s*")(.+?)(?="[\s]*[,}\]])',
+                            lambda m: m.group(0).replace('"', '\"'),
+                            chunk,
+                            flags=_re.DOTALL
+                        )
+                        obj = json.loads(sanitized)
+                        recovered.append(obj)
+                    except Exception:
+                        pass  # skip truly broken objects
+                start = None
+
+    if recovered:
+        print(f"[Groq] {label}: recovered {len(recovered)} items via fallback parser")
+        return recovered
+
+    print(f"[Groq] {label} JSON parse failed entirely\nRaw: {raw[:300]}")
+    return []
 
 
 # ── Text Extraction ────────────────────────────────────────────────────────
